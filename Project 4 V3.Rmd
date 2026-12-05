@@ -1,0 +1,334 @@
+---
+title: "Project #4: Lognormal stock prices. Black-Scholes."
+author: "Milica Cudina"
+date: "`r Sys.Date()`"
+output:
+  pdf_document: default
+  html_document: default
+  word_document: default
+urlcolor: blue
+---
+<!-- The author of this template is Dr. Gordan Zitkovic.-->
+<!-- The code chunk below contains some settings that will  -->
+<!-- make your R code look better in the output pdf file.  -->
+<!-- If you are curious about what each option below does, -->
+<!-- go to https://yihui.org/knitr/options/ -->
+<!-- If not, feel free to disregard everything ...  -->
+```{r echo=FALSE, warning=FALSE, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  fig.align="center",
+  fig.pos="t",
+  strip.white = TRUE
+)
+```
+<!-- ... down to here. -->
+
+---
+
+## Problem #1 (25 points)
+Assume the **Black-Scholes model**.
+The continuously compounded, risk-free interest rate is $0.06.$ Let the current stock price of a non-dividend-paying stock be \$100. Let its volatility be $0.25$. 
+
+**(5 points)** 
+Simulate 1000 values of the stock price at time $t=3$. 
+Draw a histogram of the obtained set of values.  
+```{r}
+set.seed(123456)
+z  <- rnorm(1000)
+s3 <- 100 * exp((0.06 - (.25)^2 / 2) * T + (.25) * sqrt(3) * z)
+
+hist(s3, breaks = 30, freq = FALSE,
+     main = "Simulated S(3)", xlab = "Stock price at t = 3")
+```
+
+**(6 points)** 
+Superimpose the graph of the density of a lognormal distribution of $S(3)$ with the appropriate parameters onto the histogram obtained above. The command `dlnorm` should come in handy.  
+```{r}
+mean <- log(100) + (.06 - (.25)^2 / 2) * 3
+sd <- .25 * sqrt(3)
+
+hist(s3, breaks = 30, freq = FALSE,
+     main = "Simulated S(3)", xlab = "Stock price at t = 3")
+curve(dlnorm(x, meanlog = mean, sdlog = sd),
+      add = TRUE, col = "red")
+```
+
+**(2 points)** 
+Find the median of the set of simulated values you obtained above.
+```{r}
+median(s3)
+```
+
+**(2 points)** 
+Find the mean of the set of simulated values you obtained above.
+```{r}
+mean(s3)
+```
+
+**(2 points)**
+What is the proportion of stock prices you 
+created in this way that above \$105? 
+```{r}
+mean(s3>105)
+```
+
+**(5 points)** 
+What is the theoretical risk-neutral probability that the final asset price exceeds \$105?
+```{r}
+1 - pnorm((log(105)-mean)/sd)
+```
+
+**(3 points)** 
+Comment on the comparison between the proportion and the risk-neutral probability you obtained above. Which theorem from probability is useful here?
+Solution:
+For this problem, the law of large numbers is very useful because it states that the real proportion gets closer and closer to the theoretical probability as the number of trials increases. The proportion and risk-neutral probability are very similar, although the theoretical risk neutral probability is slightly higher than the proportion.
+
+## Problem #2 (25 points)
+Let the continuously compounded, risk-free interest rate be $0.05$. 
+
+Consider a stock whose current price is \$120 and whose volatility is $0.20$. We will be pricing a three-month, \$115-strike call option. 
+```{r}
+r=0.05
+sigma=0.2
+s0=120
+
+K=115
+T=0.25
+```
+
+### Part a: Analytic Black-Scholes (5 points)
+Price the option above using the Black-Scholes pricing formula. 
+```{r}
+d1=(log(s0/K)+(r+sigma^2/2)*T)/(sigma*sqrt(T))
+d2=d1-sigma*sqrt(T)
+
+n.d1=pnorm(d1)
+n.d2=pnorm(d2)
+
+#pricing formula
+(vc0=s0*n.d1-K*exp(-r*T)*n.d2)
+
+```
+
+By the Black-Scholes approach, the call option would approximately be priced at $8.55
+
+### Part b: Black-Scholes Monte Carlo with $Z$ (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the standard normal distribution with 10000 simulations.
+
+```{r}
+nsim=10000
+
+#draw sims from N(0,1)
+zs=rnorm(nsim)
+#hist(zs)
+
+#simulated stock prices
+sT = s0* exp((r-sigma^2/2)*T+sigma*sqrt(T)*zs)
+
+#simulated payoffs
+vT=pmax(sT-K,0)
+#hist(vT)
+
+#avg of simulated payoffs
+vbar=mean(vT)
+
+#discount to get MC price
+(vcmc=exp(-r*T)*vbar)
+```
+
+
+### Part c: Black-Scholes Monte Carlo with `rlnorm`` (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the lognormal distribution with 10000 simulations.
+
+```{r}
+mu=r-sigma^2/2
+
+#sim prices
+sT=s0*rlnorm(nsim,meanlog=mu*T,sdlog=sigma*sqrt(T))
+
+#curve(dlnorm(x,meanlog=log(s0)+mu*T,sdlog=sigma*sqrt(T)),add=TRUE)
+
+vT=pmax(sT-K,0)
+mean(vT)
+vbar=mean(vT)
+#Mc estimate
+(vmc0=exp(-r*T)*vbar)
+```
+
+
+## Problem #3 (25 points)
+Let the continuously compounded, risk-free interest rate be $0.03$. 
+
+
+Consider a stock whose current price is \$90 and whose volatility is $0.30$. We will be pricing a half-year, \$95-strike put option. 
+```{r}
+r=0.03
+sigma=0.3
+s0=90
+
+K=95
+T=0.5
+```
+
+### Part a: Analytic Black-Scholes (5 points)
+Price the option above using the Black-Scholes pricing formula. 
+```{r}
+(d1=(log(s0/K)+(r+sigma^2/2)*T)/(sigma*sqrt(T)))
+(d2=d1-sigma*sqrt(T))
+
+(n.d1=pnorm(d1))
+(n.d2=pnorm(d2))
+
+#pricing formula
+
+(vp0=K*exp(-r*T)*pnorm(-d2)-s0*pnorm(-d1))
+```
+
+
+### Part b: Black-Scholes Monte Carlo with $Z$ (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the standard normal distribution with 10000 simulations.
+
+```{r}
+nsim=10000
+
+#draw sims from N(0,1)
+zs=rnorm(nsim)
+#hist(zs)
+
+#simulated stock prices
+sT = s0* exp((r-sigma^2/2)*T+sigma*sqrt(T)*zs)
+
+#simulated payoffs
+vT=pmax(K-sT,0)
+#hist(vT)
+
+#avg of simulated payoffs
+vbar=mean(vT)
+
+#discount to get MC price
+(vpmc=exp(-r*T)*vbar)
+```
+
+
+### Part c: Black-Scholes Monte Carlo with `rlnorm`` (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the lognormal distribution with 10000 simulations.
+```{r}
+sT_lnorm = rlnorm(nsim, meanlog = log(s0) + (r - sigma^2/2)*T, sdlog = sigma*sqrt(T))
+
+vT_lnorm = pmax(K - sT_lnorm, 0)
+vbar_lnorm = mean(vT_lnorm)
+(vpmc_lnorm = exp(-r*T) * vbar_lnorm)
+```
+
+
+
+## Problem #4 (25 points)
+
+The continuously compounded risk-free rate is $r=0.04$, the volatility is
+$\sigma=0.25$, and the strike is $K=100$. The stock pays no dividends.
+
+### Part a: One-year European call (5 points)
+
+For time to expiration $\tau>0$, the Black-Scholes call price is
+$$C(s,\tau)=s\Phi(d_1)-Ke^{-r\tau}\Phi(d_2),$$
+where
+$$d_1=\frac{\log(s/K)+(r+\sigma^2/2)\tau}{\sigma\sqrt{\tau}},
+\qquad d_2=d_1-\sigma\sqrt{\tau}.$$
+At $s=0$, the call is worth zero; this case is handled explicitly so the
+function works over the entire requested domain.
+
+```{r problem4-functions}
+r4 <- 0.04
+sigma4 <- 0.25
+K4 <- 100
+
+bs_call4 <- function(s, tau = 1, K = K4, r = r4, sigma = sigma4) {
+  stopifnot(is.numeric(s), all(is.finite(s)), all(s >= 0),
+            length(tau) == 1, is.finite(tau), tau > 0)
+  price <- numeric(length(s))
+  positive <- s > 0
+  d1 <- (log(s[positive] / K) + (r + sigma^2 / 2) * tau) /
+    (sigma * sqrt(tau))
+  d2 <- d1 - sigma * sqrt(tau)
+  price[positive] <- s[positive] * pnorm(d1) -
+    K * exp(-r * tau) * pnorm(d2)
+  price
+}
+
+bs_put4 <- function(s, tau = 1, K = K4, r = r4, sigma = sigma4) {
+  # Put-call parity gives the analytic European put price.
+  bs_call4(s, tau, K, r, sigma) - s + K * exp(-r * tau)
+}
+```
+
+```{r problem4-one-year-call, fig.width=7, fig.height=4.5}
+s_full <- seq(0, 200, length.out = 1001)
+plot(s_full, bs_call4(s_full, tau = 1), type = "l", lwd = 2,
+     col = "#1B4F72", xlim = c(0, 200),
+     xlab = "Initial stock price, s", ylab = "Call price",
+     main = "One-year Black-Scholes call (K = 100)")
+grid()
+```
+
+### Part b: Call prices approaching expiration (10 points)
+
+Each curve below uses the time *remaining* until exercise: one year,
+half a year, a quarter year, and one week ($1/52$ year). The black curve is
+the expiration payoff $(s-K)^+$.
+
+```{r problem4-call-curves, fig.width=7, fig.height=5}
+s_focus <- seq(50, 150, length.out = 1001)
+times4 <- c(1, 1/2, 1/4, 1/52)
+labels4 <- c("1 year", "1/2 year", "1/4 year", "1 week", "Payoff")
+colors4 <- c("#1B4F72", "#D35400", "#148F77", "#7D3C98", "#222222")
+call_curves <- sapply(times4, function(tau) bs_call4(s_focus, tau))
+call_payoff <- pmax(s_focus - K4, 0)
+
+plot(s_focus, call_curves[, 1], type = "l", lwd = 2,
+     col = colors4[1], xlim = c(50, 150),
+     ylim = range(call_curves, call_payoff),
+     xlab = "Current stock price, s", ylab = "Call value",
+     main = "European call value as expiration approaches")
+for (j in 2:4) lines(s_focus, call_curves[, j], col = colors4[j], lwd = 2)
+lines(s_focus, call_payoff, col = colors4[5], lwd = 2, lty = 2)
+legend("topleft", legend = labels4, col = colors4, lwd = 2,
+       lty = c(1, 1, 1, 1, 2), bty = "n")
+grid()
+```
+
+As expiration approaches, the call price curve approaches the payoff:
+zero below $K$ and $s-K$ above $K$. The curve becomes more sharply bent
+near the strike. The call delta is $\partial C/\partial s=\Phi(d_1)$.
+It is between 0 and 1 and increases with $s$. Near expiration it approaches
+0 for $s<K$ and 1 for $s>K$; at the strike its limit is $1/2$.
+Thus the call's sensitivity to the stock price changes increasingly rapidly
+near $s=100$.
+
+### Part c: Put prices approaching expiration (10 points)
+
+For the otherwise identical European put, put-call parity gives
+$P(s,\tau)=C(s,\tau)-s+Ke^{-r\tau}$. The black dashed curve is its expiration
+payoff $(K-s)^+$.
+
+```{r problem4-put-curves, fig.width=7, fig.height=5}
+put_curves <- sapply(times4, function(tau) bs_put4(s_focus, tau))
+put_payoff <- pmax(K4 - s_focus, 0)
+
+plot(s_focus, put_curves[, 1], type = "l", lwd = 2,
+     col = colors4[1], xlim = c(50, 150),
+     ylim = range(put_curves, put_payoff),
+     xlab = "Current stock price, s", ylab = "Put value",
+     main = "European put value as expiration approaches")
+for (j in 2:4) lines(s_focus, put_curves[, j], col = colors4[j], lwd = 2)
+lines(s_focus, put_payoff, col = colors4[5], lwd = 2, lty = 2)
+legend("topright", legend = labels4, col = colors4, lwd = 2,
+       lty = c(1, 1, 1, 1, 2), bty = "n")
+grid()
+```
+
+The put price converges to $K-s$ below the strike and to zero above it.
+The put delta is $\partial P/\partial s=\Phi(d_1)-1$, so it is between
+$-1$ and 0. Near expiration it approaches $-1$ for $s<K$ and 0 for
+$s>K$; at the strike its limit is $-1/2$. Its transition also becomes
+steeper around $s=100$.
