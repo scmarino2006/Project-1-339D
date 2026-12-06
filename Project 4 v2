@@ -1,0 +1,207 @@
+---
+title: "Project #4: Lognormal stock prices. Black-Scholes."
+author: "Milica Cudina"
+date: "`r Sys.Date()`"
+output: html_document
+urlcolor: blue
+---
+<!-- The author of this template is Dr. Gordan Zitkovic.-->
+<!-- The code chunk below contains some settings that will  -->
+<!-- make your R code look better in the output pdf file.  -->
+<!-- If you are curious about what each option below does, -->
+<!-- go to https://yihui.org/knitr/options/ -->
+<!-- If not, feel free to disregard everything ...  -->
+```{r echo=FALSE, warning=FALSE, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  fig.align="center",
+  fig.pos="t",
+  strip.white = TRUE
+)
+```
+<!-- ... down to here. -->
+
+---
+
+## Problem #1 (25 points)
+Assume the **Black-Scholes model**.
+The continuously compounded, risk-free interest rate is $0.06.$ Let the current stock price of a non-dividend-paying stock be \$100. Let its volatility be $0.25$. 
+
+**(5 points)** 
+Simulate 1000 values of the stock price at time $t=3$. 
+Draw a histogram of the obtained set of values.  
+
+Solution:
+```{r}
+set.seed(123456)
+z  <- rnorm(1000)
+s3 <- 100 * exp((0.06 - (.25)^2 / 2) * T + (.25) * sqrt(3) * z)
+
+hist(s3, breaks = 30, freq = FALSE,
+     main = "Simulated S(3)", xlab = "Stock price at t = 3")
+```
+
+**(6 points)** 
+Superimpose the graph of the density of a lognormal distribution of $S(3)$ with the appropriate parameters onto the histogram obtained above. The command `dlnorm` should come in handy.  
+
+Solution:
+```{r}
+mean <- log(100) + (.06 - (.25)^2 / 2) * 3
+sd <- .25 * sqrt(3)
+
+hist(s3, breaks = 30, freq = FALSE,
+     main = "Simulated S(3)", xlab = "Stock price at t = 3")
+curve(dlnorm(x, meanlog = mean, sdlog = sd),
+      add = TRUE, col = "red")
+```
+
+
+**(2 points)** 
+Find the median of the set of simulated values you obtained above.
+
+Solution:
+```{r}
+median(s3)
+```
+
+
+**(2 points)** 
+Find the mean of the set of simulated values you obtained above.
+
+Solution:
+```{r}
+mean(s3)
+```
+
+
+**(2 points)**
+What is the proportion of stock prices you 
+created in this way that above \$105? 
+
+Solution:
+```{r}
+mean(s3>105)
+```
+
+
+**(5 points)** 
+What is the theoretical risk-neutral probability that the final asset price exceeds \$105?
+
+Solution:
+```{r}
+1 - pnorm((log(105)-mean)/sd)
+```
+
+**(3 points)** 
+Comment on the comparison between the proportion and the risk-neutral probability you obtained above. Which theorem from probability is useful here?
+Solution:
+For this problem, the law of large numbers is very useful because it states that the real proportion gets closer and closer to the theoretical probability as the number of trials increases. The proportion and risk-neutral probability are very similar, although the theoretical risk neutral probability is slightly higher than the proportion.
+
+
+## Problem #2 (25 points)
+Let the continuously compounded, risk-free interest rate be $0.05$. 
+
+Consider a stock whose current price is \$120 and whose volatility is $0.20$. We will be pricing a three-month, \$115-strike call option. 
+```{r}
+r=0.05
+sigma=0.2
+s0=120
+
+K=115
+T=0.25
+```
+
+### Part a: Analytic Black-Scholes (5 points)
+Price the option above using the Black-Scholes pricing formula. 
+```{r}
+d1=(log(s0/K)+(r+sigma^2/2)*T)/(sigma*sqrt(T))
+d2=d1-sigma*sqrt(T)
+
+n.d1=pnorm(d1)
+n.d2=pnorm(d2)
+
+#pricing formula
+(vc0=s0*n.d1-K*exp(-r*T)*n.d2)
+
+```
+
+By the Black-Scholes approach, the call option would approximately be priced at $8.55
+
+### Part b: Black-Scholes Monte Carlo with $Z$ (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the standard normal distribution with 10000 simulations.
+
+```{r}
+nsim=10000
+
+#draw sims from N(0,1)
+zs=rnorm(nsim)
+#hist(zs)
+
+#simulated stock prices
+sT = s0* exp((r-sigma^2)*T+sigma*sqrt(T)*zs)
+
+#simulated payoffs
+vT=pmax(sT-K,0)
+#hist(vT)
+
+#avg of simulated payoffs
+vbar=mean(vT)
+
+#discount to get MC price
+(vcmc=exp(-r*T)*vbar)
+```
+
+
+### Part c: Black-Scholes Monte Carlo with `rlnorm`` (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the lognormal distribution with 10000 simulations.
+
+```{r}
+mu=r-sigma^2/2
+
+#sim prices
+sT=s0*rlnorm(nsim,meanlog=mu*T,sdlog=sigma*sqrt(T))
+
+#curve(dlnorm(x,meanlog=log(s0)+mu*T,sdlog=sigma*sqrt(T)),add=TRUE)
+
+vT=pmax(sT-K,0)
+mean(vT)
+vbar=mean(vT)
+#Mc estimate
+(vmc0=exp(-r*T)*vbar)
+```
+
+
+## Problem #3 (25 points)
+Let the continuously compounded, risk-free interest rate be $0.03$. 
+
+
+Consider a stock whose current price is \$90 and whose volatility is $0.30$. We will be pricing a half-year, \$95-strike put option. 
+
+### Part a: Analytic Black-Scholes (5 points)
+Price the option above using the Black-Scholes pricing formula. 
+
+
+### Part b: Black-Scholes Monte Carlo with $Z$ (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the standard normal distribution with 10000 simulations.
+
+
+
+### Part c: Black-Scholes Monte Carlo with `rlnorm`` (10 points)
+Provide the *Monte Carlo* estimate of the price using the simulated draws from the lognormal distribution with 10000 simulations.
+
+
+
+## Problem #4 (25 points)
+Let the continuously compounded, risk-free interest rate be $0.04$. 
+
+Consider a stock whose volatility is $0.25$. 
+
+**(5 points)** First, we will be focusing on a one-year, \$100-strike European call option. Define a function which calculates the analytic Black-Scholes price of this call as a function of the initial asset price denoted by $s$. Then, plot the graph of that function. Let the domain of your plot be $[0,200]$. 
+
+
+**(10 points)** 
+Now, plot the graph of the above Black-Scholes price (as a function of the underlying stock price) one year, half a year, quarter year and a week prior to exercise date. Add the plot of the payoff function. Let the domain of your plot be $[50,150]$. Make sure that all the plots are in different colors. What do you notice as the exercise date approaches? What can you say about the call delta?
+
+**(10 points)** 
+Repeat the previous problem for an otherwise identical put option. 
+
